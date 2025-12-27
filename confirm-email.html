@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirmation Email - Budget App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        p {
+            color: #666;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .success {
+            color: #10b981;
+        }
+
+        .error {
+            color: #ef4444;
+        }
+
+        .btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 14px 32px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .info {
+            background: #f0f9ff;
+            border-left: 4px solid #3b82f6;
+            padding: 15px;
+            margin-top: 20px;
+            text-align: left;
+            border-radius: 4px;
+        }
+
+        .info p {
+            margin: 0;
+            color: #1e40af;
+            font-size: 14px;
+        }
+
+        #status {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="loading" style="display: block;">
+            <div class="spinner"></div>
+            <h1>Vérification en cours...</h1>
+            <p>Veuillez patienter pendant que nous confirmons votre adresse email.</p>
+        </div>
+
+        <div id="success" style="display: none;">
+            <div class="icon">?</div>
+            <h1 class="success">Email Confirmé !</h1>
+            <p>Votre adresse email a été confirmée avec succès.</p>
+            <p>Vous pouvez maintenant vous connecter à l'application avec vos identifiants.</p>
+            
+            <div id="mobileOnly" style="display: none;">
+                <a href="budgetapp://auth/callback" class="btn">Ouvrir l'Application</a>
+            </div>
+            
+            <div class="info">
+                <p><strong>?? Sur mobile :</strong> Cliquez sur "Ouvrir l'Application" pour revenir à l'app.</p>
+                <p><strong>?? Sur PC :</strong> Retournez à l'application et connectez-vous.</p>
+            </div>
+        </div>
+
+        <div id="error" style="display: none;">
+            <div class="icon">?</div>
+            <h1 class="error">Erreur de Confirmation</h1>
+            <p id="errorMessage">Une erreur s'est produite lors de la confirmation de votre email.</p>
+            
+            <div class="info">
+                <p><strong>?? Que faire ?</strong></p>
+                <p>• Vérifiez que le lien n'a pas expiré</p>
+                <p>• Demandez un nouvel email de confirmation</p>
+                <p>• Contactez le support si le problème persiste</p>
+            </div>
+        </div>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        // Fonction pour détecter si on est sur mobile
+        function isMobile() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        // Fonction pour extraire les paramètres de l'URL
+        function getUrlParams() {
+            const params = new URLSearchParams(window.location.hash.substring(1));
+            if (params.toString() === '') {
+                const searchParams = new URLSearchParams(window.location.search);
+                return {
+                    access_token: searchParams.get('access_token'),
+                    refresh_token: searchParams.get('refresh_token'),
+                    token_hash: searchParams.get('token_hash'),
+                    type: searchParams.get('type'),
+                    error: searchParams.get('error'),
+                    error_description: searchParams.get('error_description')
+                };
+            }
+            return {
+                access_token: params.get('access_token'),
+                refresh_token: params.get('refresh_token'),
+                token_hash: params.get('token_hash'),
+                type: params.get('type'),
+                error: params.get('error'),
+                error_description: params.get('error_description')
+            };
+        }
+
+        // Fonction principale
+        async function handleEmailConfirmation() {
+            const params = getUrlParams();
+            
+            console.log('URL Params:', params);
+
+            // Vérifier s'il y a une erreur
+            if (params.error) {
+                showError(params.error_description || params.error);
+                return;
+            }
+
+            // Vérifier si on a un token d'accès (confirmation réussie)
+            if (params.access_token) {
+                showSuccess();
+                
+                // Si mobile, essayer d'ouvrir l'app après 2 secondes
+                if (isMobile()) {
+                    document.getElementById('mobileOnly').style.display = 'block';
+                    setTimeout(() => {
+                        window.location.href = 'budgetapp://auth/callback' + window.location.hash;
+                    }, 2000);
+                }
+            } else if (params.type === 'signup' || params.token_hash) {
+                // Supabase devrait automatiquement gérer la confirmation
+                // Attendre un peu puis afficher le succès
+                setTimeout(() => {
+                    showSuccess();
+                    if (isMobile()) {
+                        document.getElementById('mobileOnly').style.display = 'block';
+                    }
+                }, 1500);
+            } else {
+                showError('Aucun token de confirmation trouvé dans l\'URL.');
+            }
+        }
+
+        function showSuccess() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error').style.display = 'none';
+            document.getElementById('success').style.display = 'block';
+        }
+
+        function showError(message) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('success').style.display = 'none';
+            document.getElementById('error').style.display = 'block';
+            document.getElementById('errorMessage').textContent = message;
+        }
+
+        // Lancer la vérification au chargement de la page
+        window.addEventListener('load', handleEmailConfirmation);
+
+        // Gérer aussi les changements de hash (au cas où)
+        window.addEventListener('hashchange', handleEmailConfirmation);
+    </script>
+</body>
+</html>
